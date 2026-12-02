@@ -1424,7 +1424,7 @@
         const fidMatch = info.rawUrl.match(/\/d\/([a-zA-Z0-9-_]+)/) || info.rawUrl.match(/[?&]id=([a-zA-Z0-9-_]+)/);
         if (state.gasUrl && fidMatch) {
           const sep = state.gasUrl.includes('?') ? '&' : '?';
-          iframe.srcdoc = '<div style="background:#091022;color:#94a3b8;font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;">Đang tải mô phỏng 3D từ Google Drive qua Apps Script...</div>';
+          iframe.srcdoc = '<div style="background:#091022;color:#94a3b8;font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;">Đang tải, vui lòng chờ...</div>';
           try {
             const res = await fetch(`${state.gasUrl}${sep}action=driveHtml&fileId=${encodeURIComponent(fidMatch[1])}`, { redirect: 'follow' });
             const d = await res.json();
