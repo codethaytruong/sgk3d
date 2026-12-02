@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="vi" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hỗ trợ Mô phỏng 3D sách giáo khoa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            night: '#091022',
+            nightCard: '#111a33',
+            nightBorder: '#1e2c4f',
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tree-line { position: relative; }
+    .tree-line::before {
+      content: '';
+      position: absolute;
+      left: 11px;
+      top: 0;
+      bottom: 8px;
+      width: 1.5px;
+      background-color: rgba(148, 163, 184, 0.3);
+    }
+    .dark .tree-line::before { background-color: rgba(148, 163, 184, 0.18); }
+    .chevron-rotate { transition: transform 0.18s ease; }
+    .chevron-open { transform: rotate(90deg); }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-night dark:text-slate-100 min-h-screen transition-colors duration-200">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-nightBorder bg-white/90 dark:bg-night/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="secret-logo-trigger" class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0 select-none cursor-default">
+            <i data-lucide="folder-tree" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">
+              Hỗ trợ Mô phỏng 3D sách giáo khoa
+            </h1>
+            <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span id="sync-status-dot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="sync-status-text" class="truncate">Đang kết nối Google Sheet...</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btn-sync-sheet" type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition cursor-pointer"
+            title="Tải lại link mới nhất từ Google Sheet">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Đồng bộ Sheet</span>
+          </button>
+
+          <a id="btn-open-sheet" href="https://docs.google.com/spreadsheets/d/1ejjcSmtWBXFkM7PY3TYCInyJhlgddYJkkvO4RODUQTE/edit" target="_blank" rel="noopener noreferrer"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            title="Mở Google Sheet để nhập hoặc sửa link mô phỏng 3D">
+            <i data-lucide="table" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span class="hidden sm:inline">Mở Google Sheet</span>
+          </a>
+
+          <button id="btn-admin-auth" type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition cursor-pointer"
+            title="Đăng xuất tài khoản Admin">
+            <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+            <span id="admin-auth-label">Admin (Đăng xuất)</span>
+          </button>
+
+          <button id="btn-toggle-mode" type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            title="Xem thử giao diện Học sinh hoặc quay lại chế độ Quản trị">
+            <i data-lucide="eye" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
+            <span id="mode-label">Chế độ: Quản trị</span>
+          </button>
+
+          <button id="btn-export-html" type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition cursor-pointer"
+            title="Tải xuống file HTML mới đã nhúng sẵn toàn bộ link và trạng thái ẩn/hiện">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Xuất HTML</span>
+          </button>
+
+          <div id="admin-settings-wrap" class="relative hidden">
+            <button id="btn-data-menu" type="button"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              title="Cài đặt Sheet & Sao lưu JSON">
+              <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400"></i>
+            </button>
+            <div id="data-menu-dropdown" class="hidden absolute right-0 mt-1.5 w-56 rounded-xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard shadow-lg py-1.5 z-40">
+              <button id="btn-sheet-settings" type="button" class="w-full text-left px-3.5 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer">
+                <i data-lucide="link" class="w-3.5 h-3.5 text-indigo-600"></i>
+                <span>Đổi ID Google Sheet</span>
+              </button>
+              <button id="btn-show-all-hidden" type="button" class="w-full text-left px-3.5 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer">
+                <i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-600"></i>
+                <span>Hiện lại tất cả mục đang ẩn</span>
+              </button>
+              <button id="btn-export-json" type="button" class="w-full text-left px-3.5 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer">
+                <i data-lucide="file-down" class="w-3.5 h-3.5 text-emerald-600"></i>
+                <span>Xuất dữ liệu (.json)</span>
+              </button>
+              <label class="w-full text-left px-3.5 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer">
+                <i data-lucide="file-up" class="w-3.5 h-3.5 text-blue-600"></i>
+                <span>Nhập dữ liệu (.json)</span>
+                <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+              </label>
+              <div class="my-1 border-t border-slate-100 dark:border-nightBorder"></div>
+              <button id="btn-reset-links" type="button" class="w-full text-left px-3.5 py-2 text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2 cursor-pointer">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>Khôi phục mặc định</span>
+              </button>
+            </div>
+          </div>
+
+          <button id="btn-theme" type="button"
+            class="p-2 rounded-lg border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            title="Chuyển giao diện Sáng / Tối">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden text-slate-600"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+    <!-- Sheet Notice Banner -->
+    <div id="sheet-help-banner" class="hidden rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 flex items-start justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <i data-lucide="info" class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"></i>
+        <div>
+          <span class="font-semibold">Chưa đọc được dữ liệu trực tuyến từ Google Sheet:</span>
+          Để file HTML tự động cập nhật khi thầy điền link vào Google Sheet, hãy mở Google Sheet → bấm <strong>Chia sẻ (Share)</strong> → chọn <strong>Bất kỳ ai có đường liên kết (Anyone with the link) — Người xem (Viewer)</strong>, rồi nhấn <strong>Đồng bộ Sheet</strong>. Hiện tại đang hiển thị dữ liệu lưu cục bộ.
+        </div>
+      </div>
+      <button id="btn-close-banner" type="button" class="p-1 text-amber-600 hover:text-amber-800 cursor-pointer shrink-0">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+
+    <!-- Stats -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="rounded-xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard p-3.5">
+        <div class="text-xs text-slate-500 dark:text-slate-400">Số bài học hiển thị</div>
+        <div id="stat-total-lessons" class="text-xl font-bold mt-0.5">0</div>
+      </div>
+      <div class="rounded-xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard p-3.5">
+        <div class="text-xs text-slate-500 dark:text-slate-400">Bài đã gắn link 3D</div>
+        <div id="stat-linked-lessons" class="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">0</div>
+      </div>
+      <div class="rounded-xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard p-3.5">
+        <div class="text-xs text-slate-500 dark:text-slate-400">Tổng liên kết 3D</div>
+        <div id="stat-total-links" class="text-xl font-bold text-blue-600 dark:text-blue-400 mt-0.5">0</div>
+      </div>
+      <div class="rounded-xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard p-3.5">
+        <div class="text-xs text-slate-500 dark:text-slate-400">Tiến độ hoàn thiện</div>
+        <div class="flex items-center gap-2 mt-1">
+          <div class="flex-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div id="stat-progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <span id="stat-progress-text" class="text-xs font-semibold tabular-nums">0%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls Bar -->
+    <section class="rounded-xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard p-3.5 space-y-3">
+      <div class="flex flex-col md:flex-row gap-3 md:items-center justify-between">
+        <div class="flex items-center gap-1.5 flex-wrap" role="tablist">
+          <button type="button" data-grade="all" class="grade-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-blue-600 text-white">
+            Tất cả (10–12)
+          </button>
+          <button type="button" data-grade="10" class="grade-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+            Toán 10
+          </button>
+          <button type="button" data-grade="11" class="grade-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+            Toán 11
+          </button>
+          <button type="button" data-grade="12" class="grade-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+            Toán 12
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 flex-1 md:max-w-md">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="search-input" type="text" placeholder="Tìm bài học, chương, mã bài..."
+              class="w-full pl-9 pr-8 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-nightBorder bg-slate-50 dark:bg-night focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
+            <button id="btn-clear-search" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer" title="Xóa tìm kiếm">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <button id="btn-expand-all" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-nightBorder hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer">
+            Mở hết
+          </button>
+          <button id="btn-collapse-all" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-nightBorder hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer">
+            Thu gọn
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-nightBorder">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs text-slate-500 dark:text-slate-400 mr-1">Lọc trạng thái:</span>
+          <button type="button" data-filter="all" class="filter-chip px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900">
+            Tất cả
+          </button>
+          <button type="button" data-filter="linked" class="filter-chip px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+            Đã có link 3D
+          </button>
+          <button type="button" data-filter="unlinked" class="filter-chip px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+            Chưa có link
+          </button>
+          <button id="filter-hidden-chip" type="button" data-filter="hidden" class="hidden filter-chip px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+            Đang bị ẩn
+          </button>
+        </div>
+        <div id="toolbar-hint" class="hidden text-xs text-slate-400 dark:text-slate-500">
+          Dán link vào cột <code class="font-mono">url_mophong</code> trên Google Sheet rồi nhấn <strong>Đồng bộ Sheet</strong>.
+        </div>
+      </div>
+    </section>
+
+    <!-- Directory Tree Container -->
+    <section id="tree-container" class="space-y-4"></section>
+  </main>
+
+  <!-- Modal: Admin Login -->
+  <div id="admin-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-sm font-bold">Đăng nhập Quản trị (Admin)</h3>
+        </div>
+        <button id="btn-close-admin-modal" type="button" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="admin-login-form" class="space-y-3">
+        <div>
+          <label for="admin-username" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Tài khoản</label>
+          <input id="admin-username" type="text" required value="admin" autocomplete="username"
+            class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-nightBorder bg-slate-50 dark:bg-night focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+        </div>
+        <div>
+          <label for="admin-password" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Mật khẩu</label>
+          <input id="admin-password" type="password" required placeholder="Nhập mật khẩu Admin..." autocomplete="current-password"
+            class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-nightBorder bg-slate-50 dark:bg-night focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+        </div>
+        <div id="admin-error" class="hidden text-xs text-rose-600 dark:text-rose-400 font-medium">
+          Sai tài khoản hoặc mật khẩu!
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="submit" class="w-full py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer">
+            Đăng nhập
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit 3D Links for a Lesson -->
+  <div id="link-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 dark:border-nightBorder flex items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="modal-lesson-code" class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"></span>
+            <span id="modal-lesson-grade" class="text-xs text-slate-500 dark:text-slate-400"></span>
+          </div>
+          <h2 id="modal-lesson-title" class="text-base font-bold mt-1"></h2>
+        </div>
+        <button id="btn-close-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+            Danh sách link mô phỏng 3D của bài này
+          </h3>
+          <div id="modal-links-list" class="space-y-2"></div>
+        </div>
+
+        <form id="link-form" class="rounded-xl border border-slate-200 dark:border-nightBorder bg-slate-50 dark:bg-night p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 id="form-heading" class="text-xs font-bold text-slate-700 dark:text-slate-200">
+              + Thêm link mô phỏng 3D mới
+            </h4>
+            <button id="btn-cancel-edit" type="button" class="hidden text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 underline cursor-pointer">
+              Hủy sửa
+            </button>
+          </div>
+          <input type="hidden" id="edit-link-index" value="-1" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="sm:col-span-2">
+              <label for="link-title" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Tên hiển thị</label>
+              <input id="link-title" type="text" required placeholder="VD: Mô phỏng 3D chính, SBT Bài 10..."
+                class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
+            </div>
+            <div>
+              <label for="link-type" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Loại</label>
+              <select id="link-type"
+                class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                <option value="3d">Three.js 3D</option>
+                <option value="geogebra">GeoGebra 3D</option>
+                <option value="sbt">SBT / Bài tập</option>
+                <option value="other">Video / Khác</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="link-url" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Đường dẫn (URL hoặc tên file .html)</label>
+            <input id="link-url" type="text" required placeholder="VD: https://... hoặc ./11B4.1_MoPhong.html"
+              class="w-full px-3 py-1.5 text-sm font-mono rounded-lg border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
+          </div>
+
+          <div class="flex justify-end pt-1">
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i>
+              <span id="form-submit-label">Lưu link vào bài học</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Sheet Settings -->
+  <div id="sheet-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">Cấu hình Google Sheet đồng bộ</h3>
+        <button id="btn-close-sheet-modal" type="button" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="sheet-settings-form" class="space-y-3">
+        <div>
+          <label for="input-gas-url" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Link Web App Apps Script (Code.gs — kết thúc bằng /exec)</label>
+          <input id="input-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-nightBorder bg-slate-50 dark:bg-night" />
+        </div>
+        <div>
+          <label for="input-sheet-id" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Google Sheet ID (dùng dự phòng nếu chưa có link /exec)</label>
+          <input id="input-sheet-id" type="text" required class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-nightBorder bg-slate-50 dark:bg-night" />
+        </div>
+        <div>
+          <label for="input-sheet-tab" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Tên Tab (Sheet Name)</label>
+          <input id="input-sheet-tab" type="text" required class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-nightBorder bg-slate-50 dark:bg-night" />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">Lưu &amp; Đồng bộ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Quick Preview Iframe -->
+  <div id="preview-modal" class="hidden fixed inset-0 z-50 flex flex-col bg-slate-950/90 backdrop-blur-sm">
+    <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-3 text-white">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="box" class="w-4 h-4 text-blue-400 shrink-0"></i>
+        <span id="preview-title" class="text-sm font-semibold truncate">Xem trước mô phỏng 3D</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="preview-open-tab" href="#" target="_blank" rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white transition">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          <span>Mở tab mới</span>
+        </a>
+        <button id="btn-close-preview" type="button" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+    <div class="flex-1 relative bg-night">
+      <iframe id="preview-iframe" src="about:blank" class="w-full h-full border-0" allowfullscreen></iframe>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Reset -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard p-5 shadow-xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold">Khôi phục dữ liệu mặc định?</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Thao tác này sẽ xóa các thay đổi cục bộ trên trình duyệt và tải lại từ Google Sheet.
+          </p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-reset" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-nightBorder hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Hủy</button>
+        <button id="btn-confirm-reset" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">Đồng ý khôi phục</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
+    <span id="toast-msg">Đã lưu!</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CẤU HÌNH GOOGLE SHEET, ADMIN & DỮ LIỆU MẶC ĐỊNH
+    // =========================================================================
+    const DEFAULT_GAS_URL = /*__GAS_URL_START__*/''/*__GAS_URL_END__*/;
+    const DEFAULT_SHEET_ID = '1ejjcSmtWBXFkM7PY3TYCInyJhlgddYJkkvO4RODUQTE';
+    const DEFAULT_SHEET_TAB = 'Danh_Sach_Bai_Hoc';
+    const ADMIN_USER = 'admin';
+    const ADMIN_PASS = 'sachgiaokhoa';
+    const DEFAULT_LINKS = /*__LINKS_DATA_START__*/{}/*__LINKS_DATA_END__*/;
+    const DEFAULT_HIDDEN = /*__HIDDEN_DATA_START__*/[]/*__HIDDEN_DATA_END__*/;
+
+    // =========================================================================
+    // 2. DỮ LIỆU MỤC LỤC CHUẨN SGK TOÁN 10, 11, 12 — KẾT NỐI TRI THỨC
+    // =========================================================================
+    const CURRICULUM = [
+      {
+        grade: '10',
+        title: 'Toán 10 — Kết nối tri thức với cuộc sống',
+        volumes: [
+          {
+            id: '10-t1',
+            title: 'Tập 1',
+            chapters: [
+              {
+                id: '10-c1',
+                title: 'Chương I. Mệnh đề và tập hợp',
+                lessons: [
+                  { id: '10-c1-b1', title: 'Bài 1. Mệnh đề' },
+                  { id: '10-c1-b2', title: 'Bài 2. Tập hợp và các phép toán trên tập hợp' },
+                  { id: '10-c1-ot', title: 'Bài tập cuối chương I', isReview: true }
+                ]
+              },
+              {
+                id: '10-c2',
+                title: 'Chương II. Bất phương trình và hệ bất phương trình bậc nhất hai ẩn',
+                lessons: [
+                  { id: '10-c2-b3', title: 'Bài 3. Bất phương trình bậc nhất hai ẩn' },
+                  { id: '10-c2-b4', title: 'Bài 4. Hệ bất phương trình bậc nhất hai ẩn' },
+                  { id: '10-c2-ot', title: 'Bài tập cuối chương II', isReview: true }
+                ]
+              },
+              {
+                id: '10-c3',
+                title: 'Chương III. Hệ thức lượng trong tam giác',
+                lessons: [
+                  { id: '10-c3-b5', title: 'Bài 5. Giá trị lượng giác của một góc từ 0° đến 180°' },
+                  { id: '10-c3-b6', title: 'Bài 6. Hệ thức lượng trong tam giác' },
+                  { id: '10-c3-ot', title: 'Bài tập cuối chương III', isReview: true }
+                ]
+              },
+              {
+                id: '10-c4',
+                title: 'Chương IV. Vectơ',
+                lessons: [
+                  { id: '10-c4-b7', title: 'Bài 7. Các khái niệm mở đầu' },
+                  { id: '10-c4-b8', title: 'Bài 8. Tổng và hiệu của hai vectơ' },
+                  { id: '10-c4-b9', title: 'Bài 9. Tích của một vectơ với một số' },
+                  { id: '10-c4-b10', title: 'Bài 10. Vectơ trong mặt phẳng toạ độ' },
+                  { id: '10-c4-b11', title: 'Bài 11. Tích vô hướng của hai vectơ' },
+                  { id: '10-c4-ot', title: 'Bài tập cuối chương IV', isReview: true }
+                ]
+              },
+              {
+                id: '10-c5',
+                title: 'Chương V. Các số đặc trưng của mẫu số liệu. Không ghép nhóm',
+                lessons: [
+                  { id: '10-c5-b12', title: 'Bài 12. Số gần đúng và sai số' },
+                  { id: '10-c5-b13', title: 'Bài 13. Các số đặc trưng đo xu thế trung tâm' },
+                  { id: '10-c5-b14', title: 'Bài 14. Các số đặc trưng đo độ phân tán' },
+                  { id: '10-c5-ot', title: 'Bài tập cuối chương V', isReview: true }
+                ]
+              },
+              {
+                id: '10-t1-hd',
+                title: 'Hoạt động thực hành trải nghiệm (Tập 1)',
+                lessons: [
+                  { id: '10-hd1', title: 'Tìm hiểu một số kiến thức về tài chính', isActivity: true },
+                  { id: '10-hd2', title: 'Mạng xã hội: Lợi và hại', isActivity: true }
+                ]
+              }
+            ]
+          },
+          {
+            id: '10-t2',
+            title: 'Tập 2',
+            chapters: [
+              {
+                id: '10-c6',
+                title: 'Chương VI. Hàm số, đồ thị và ứng dụng',
+                lessons: [
+                  { id: '10-c6-b15', title: 'Bài 15. Hàm số' },
+                  { id: '10-c6-b16', title: 'Bài 16. Hàm số bậc hai' },
+                  { id: '10-c6-b17', title: 'Bài 17. Dấu của tam thức bậc hai' },
+                  { id: '10-c6-b18', title: 'Bài 18. Phương trình quy về phương trình bậc hai' },
+                  { id: '10-c6-ot', title: 'Bài tập cuối chương VI', isReview: true }
+                ]
+              },
+              {
+                id: '10-c7',
+                title: 'Chương VII. Phương pháp toạ độ trong mặt phẳng',
+                lessons: [
+                  { id: '10-c7-b19', title: 'Bài 19. Phương trình đường thẳng' },
+                  { id: '10-c7-b20', title: 'Bài 20. Đường thẳng trong mặt phẳng toạ độ' },
+                  { id: '10-c7-b21', title: 'Bài 21. Đường tròn trong mặt phẳng toạ độ' },
+                  { id: '10-c7-b22', title: 'Bài 22. Ba đường conic' },
+                  { id: '10-c7-ot', title: 'Bài tập cuối chương VII', isReview: true }
+                ]
+              },
+              {
+                id: '10-c8',
+                title: 'Chương VIII. Đại số tổ hợp',
+                lessons: [
+                  { id: '10-c8-b23', title: 'Bài 23. Quy tắc đếm' },
+                  { id: '10-c8-b24', title: 'Bài 24. Hoán vị, chỉnh hợp và tổ hợp' },
+                  { id: '10-c8-b25', title: 'Bài 25. Nhị thức Newton' },
+                  { id: '10-c8-ot', title: 'Bài tập cuối chương VIII', isReview: true }
+                ]
+              },
+              {
+                id: '10-c9',
+                title: 'Chương IX. Tính xác suất theo định nghĩa cổ điển',
+                lessons: [
+                  { id: '10-c9-b26', title: 'Bài 26. Biến cố và định nghĩa cổ điển của xác suất' },
+                  { id: '10-c9-b27', title: 'Bài 27. Thực hành tính xác suất theo định nghĩa cổ điển' },
+                  { id: '10-c9-ot', title: 'Bài tập cuối chương IX', isReview: true }
+                ]
+              },
+              {
+                id: '10-t2-hd',
+                title: 'Hoạt động thực hành trải nghiệm & Ôn tập cuối năm',
+                lessons: [
+                  { id: '10-hd3', title: 'Một số nội dung cho hoạt động trải nghiệm hình học', isActivity: true },
+                  { id: '10-hd4', title: 'Ước tính số cá thể trong một quần thể', isActivity: true },
+                  { id: '10-otcn', title: 'Bài tập ôn tập cuối năm', isReview: true }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        grade: '11',
+        title: 'Toán 11 — Kết nối tri thức với cuộc sống',
+        volumes: [
+          {
+            id: '11-t1',
+            title: 'Tập 1',
+            chapters: [
+              {
+                id: '11-c1',
+                title: 'Chương I. Hàm số lượng giác và phương trình lượng giác',
+                lessons: [
+                  { id: '11-c1-b1', title: 'Bài 1. Giá trị lượng giác của góc lượng giác' },
+                  { id: '11-c1-b2', title: 'Bài 2. Công thức lượng giác' },
+                  { id: '11-c1-b3', title: 'Bài 3. Hàm số lượng giác' },
+                  { id: '11-c1-b4', title: 'Bài 4. Phương trình lượng giác cơ bản' },
+                  { id: '11-c1-ot', title: 'Bài tập cuối chương I', isReview: true }
+                ]
+              },
+              {
+                id: '11-c2',
+                title: 'Chương II. Dãy số. Cấp số cộng và cấp số nhân',
+                lessons: [
+                  { id: '11-c2-b5', title: 'Bài 5. Dãy số' },
+                  { id: '11-c2-b6', title: 'Bài 6. Cấp số cộng' },
+                  { id: '11-c2-b7', title: 'Bài 7. Cấp số nhân' },
+                  { id: '11-c2-ot', title: 'Bài tập cuối chương II', isReview: true }
+                ]
+              },
+              {
+                id: '11-c3',
+                title: 'Chương III. Các số đặc trưng đo xu thế trung tâm của mẫu số liệu ghép nhóm',
+                lessons: [
+                  { id: '11-c3-b8', title: 'Bài 8. Mẫu số liệu ghép nhóm' },
+                  { id: '11-c3-b9', title: 'Bài 9. Các số đặc trưng đo xu thế trung tâm' },
+                  { id: '11-c3-ot', title: 'Bài tập cuối chương III', isReview: true }
+                ]
+              },
+              {
+                id: '11-c4',
+                title: 'Chương IV. Quan hệ song song trong không gian',
+                lessons: [
+                  { id: '11-c4-b10', title: 'Bài 10. Đường thẳng và mặt phẳng trong không gian' },
+                  { id: '11-c4-b11', title: 'Bài 11. Hai đường thẳng song song' },
+                  { id: '11-c4-b12', title: 'Bài 12. Đường thẳng và mặt phẳng song song' },
+                  { id: '11-c4-b13', title: 'Bài 13. Hai mặt phẳng song song' },
+                  { id: '11-c4-b14', title: 'Bài 14. Phép chiếu song song' },
+                  { id: '11-c4-ot', title: 'Bài tập cuối chương IV', isReview: true }
+                ]
+              },
+              {
+                id: '11-c5',
+                title: 'Chương V. Giới hạn. Hàm số liên tục',
+                lessons: [
+                  { id: '11-c5-b15', title: 'Bài 15. Giới hạn của dãy số' },
+                  { id: '11-c5-b16', title: 'Bài 16. Giới hạn của hàm số' },
+                  { id: '11-c5-b17', title: 'Bài 17. Hàm số liên tục' },
+                  { id: '11-c5-ot', title: 'Bài tập cuối chương V', isReview: true }
+                ]
+              },
+              {
+                id: '11-t1-hd',
+                title: 'Hoạt động thực hành trải nghiệm (Tập 1)',
+                lessons: [
+                  { id: '11-hd1', title: 'Một vài áp dụng của Toán học trong tài chính', isActivity: true },
+                  { id: '11-hd2', title: 'Lực căng mặt ngoài của nước', isActivity: true }
+                ]
+              }
+            ]
+          },
+          {
+            id: '11-t2',
+            title: 'Tập 2',
+            chapters: [
+              {
+                id: '11-c6',
+                title: 'Chương VI. Hàm số mũ và hàm số lôgarit',
+                lessons: [
+                  { id: '11-c6-b18', title: 'Bài 18. Luỹ thừa với số mũ thực' },
+                  { id: '11-c6-b19', title: 'Bài 19. Lôgarit' },
+                  { id: '11-c6-b20', title: 'Bài 20. Hàm số mũ và hàm số lôgarit' },
+                  { id: '11-c6-b21', title: 'Bài 21. Phương trình, bất phương trình mũ và lôgarit' },
+                  { id: '11-c6-ot', title: 'Bài tập cuối chương VI', isReview: true }
+                ]
+              },
+              {
+                id: '11-c7',
+                title: 'Chương VII. Quan hệ vuông góc trong không gian',
+                lessons: [
+                  { id: '11-c7-b22', title: 'Bài 22. Hai đường thẳng vuông góc' },
+                  { id: '11-c7-b23', title: 'Bài 23. Đường thẳng vuông góc với mặt phẳng' },
+                  { id: '11-c7-b24', title: 'Bài 24. Phép chiếu vuông góc. Góc giữa đường thẳng và mặt phẳng' },
+                  { id: '11-c7-b25', title: 'Bài 25. Hai mặt phẳng vuông góc' },
+                  { id: '11-c7-b26', title: 'Bài 26. Khoảng cách' },
+                  { id: '11-c7-b27', title: 'Bài 27. Thể tích' },
+                  { id: '11-c7-ot', title: 'Bài tập cuối chương VII', isReview: true }
+                ]
+              },
+              {
+                id: '11-c8',
+                title: 'Chương VIII. Các quy tắc tính xác suất',
+                lessons: [
+                  { id: '11-c8-b28', title: 'Bài 28. Biến cố hợp, biến cố giao, biến cố độc lập' },
+                  { id: '11-c8-b29', title: 'Bài 29. Công thức cộng xác suất' },
+                  { id: '11-c8-b30', title: 'Bài 30. Công thức nhân xác suất cho hai biến cố độc lập' },
+                  { id: '11-c8-ot', title: 'Bài tập cuối chương VIII', isReview: true }
+                ]
+              },
+              {
+                id: '11-c9',
+                title: 'Chương IX. Đạo hàm',
+                lessons: [
+                  { id: '11-c9-b31', title: 'Bài 31. Định nghĩa và ý nghĩa của đạo hàm' },
+                  { id: '11-c9-b32', title: 'Bài 32. Các quy tắc tính đạo hàm' },
+                  { id: '11-c9-b33', title: 'Bài 33. Đạo hàm cấp hai' },
+                  { id: '11-c9-ot', title: 'Bài tập cuối chương IX', isReview: true }
+                ]
+              },
+              {
+                id: '11-t2-hd',
+                title: 'Hoạt động thực hành trải nghiệm & Ôn tập cuối năm',
+                lessons: [
+                  { id: '11-hd3', title: 'Một vài mô hình toán học sử dụng hàm số mũ và hàm số lôgarit', isActivity: true },
+                  { id: '11-hd4', title: 'Hoạt động thực hành trải nghiệm Hình học', isActivity: true },
+                  { id: '11-otcn', title: 'Bài tập ôn tập cuối năm', isReview: true }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        grade: '12',
+        title: 'Toán 12 — Kết nối tri thức với cuộc sống',
+        volumes: [
+          {
+            id: '12-t1',
+            title: 'Tập 1',
+            chapters: [
+              {
+                id: '12-c1',
+                title: 'Chương I. Ứng dụng đạo hàm để khảo sát và vẽ đồ thị hàm số',
+                lessons: [
+                  { id: '12-c1-b1', title: 'Bài 1. Tính đơn điệu và cực trị của hàm số' },
+                  { id: '12-c1-b2', title: 'Bài 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số' },
+                  { id: '12-c1-b3', title: 'Bài 3. Đường tiệm cận của đồ thị hàm số' },
+                  { id: '12-c1-b4', title: 'Bài 4. Khảo sát sự biến thiên và vẽ đồ thị của hàm số' },
+                  { id: '12-c1-b5', title: 'Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn' },
+                  { id: '12-c1-ot', title: 'Bài tập cuối chương I', isReview: true }
+                ]
+              },
+              {
+                id: '12-c2',
+                title: 'Chương II. Vectơ và hệ trục toạ độ trong không gian',
+                lessons: [
+                  { id: '12-c2-b6', title: 'Bài 6. Vectơ trong không gian' },
+                  { id: '12-c2-b7', title: 'Bài 7. Hệ trục toạ độ trong không gian' },
+                  { id: '12-c2-b8', title: 'Bài 8. Biểu thức toạ độ của các phép toán vectơ' },
+                  { id: '12-c2-ot', title: 'Bài tập cuối chương II', isReview: true }
+                ]
+              },
+              {
+                id: '12-c3',
+                title: 'Chương III. Các số đặc trưng đo mức độ phân tán của mẫu số liệu ghép nhóm',
+                lessons: [
+                  { id: '12-c3-b9', title: 'Bài 9. Khoảng biến thiên và khoảng tứ phân vị' },
+                  { id: '12-c3-b10', title: 'Bài 10. Phương sai và độ lệch chuẩn' },
+                  { id: '12-c3-ot', title: 'Bài tập cuối chương III', isReview: true }
+                ]
+              },
+              {
+                id: '12-t1-hd',
+                title: 'Hoạt động thực hành trải nghiệm (Tập 1)',
+                lessons: [
+                  { id: '12-hd1', title: 'Khảo sát và vẽ đồ thị hàm số với phần mềm GeoGebra', isActivity: true },
+                  { id: '12-hd2', title: 'Vẽ vectơ tổng của ba vectơ trong không gian bằng phần mềm GeoGebra', isActivity: true },
+                  { id: '12-hd3', title: 'Độ dài gang tay (gang tay của bạn dài bao nhiêu?)', isActivity: true }
+                ]
+              }
+            ]
+          },
+          {
+            id: '12-t2',
+            title: 'Tập 2',
+            chapters: [
+              {
+                id: '12-c4',
+                title: 'Chương IV. Nguyên hàm và tích phân',
+                lessons: [
+                  { id: '12-c4-b11', title: 'Bài 11. Nguyên hàm' },
+                  { id: '12-c4-b12', title: 'Bài 12. Tích phân' },
+                  { id: '12-c4-b13', title: 'Bài 13. Ứng dụng hình học của tích phân' },
+                  { id: '12-c4-ot', title: 'Bài tập cuối chương IV', isReview: true }
+                ]
+              },
+              {
+                id: '12-c5',
+                title: 'Chương V. Phương pháp toạ độ trong không gian',
+                lessons: [
+                  { id: '12-c5-b14', title: 'Bài 14. Phương trình mặt phẳng' },
+                  { id: '12-c5-b15', title: 'Bài 15. Phương trình đường thẳng trong không gian' },
+                  { id: '12-c5-b16', title: 'Bài 16. Công thức tính góc trong không gian' },
+                  { id: '12-c5-b17', title: 'Bài 17. Phương trình mặt cầu' },
+                  { id: '12-c5-ot', title: 'Bài tập cuối chương V', isReview: true }
+                ]
+              },
+              {
+                id: '12-c6',
+                title: 'Chương VI. Xác suất có điều kiện',
+                lessons: [
+                  { id: '12-c6-b18', title: 'Bài 18. Xác suất có điều kiện' },
+                  { id: '12-c6-b19', title: 'Bài 19. Công thức xác suất toàn phần và công thức Bayes' },
+                  { id: '12-c6-ot', title: 'Bài tập cuối chương VI', isReview: true }
+                ]
+              },
+              {
+                id: '12-t2-hd',
+                title: 'Hoạt động thực hành trải nghiệm & Ôn tập cuối năm',
+                lessons: [
+                  { id: '12-hd4', title: 'Tính nguyên hàm và tích phân với phần mềm GeoGebra', isActivity: true },
+                  { id: '12-hd5', title: 'Tính gần đúng tích phân bằng phương pháp hình thang', isActivity: true },
+                  { id: '12-hd6', title: 'Vẽ đồ hoạ 3D với phần mềm GeoGebra', isActivity: true },
+                  { id: '12-otcn', title: 'Bài tập ôn tập cuối năm', isReview: true }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 3. TRẠNG THÁI, ADMIN & ĐỒNG BỘ GOOGLE SHEET
+    // =========================================================================
+    const STORAGE_KEY = 'sgk_toan_kntt_3d_links_v1';
+    const HIDDEN_KEY = 'sgk_toan_kntt_hidden_v1';
+    const SHEET_CFG_KEY = 'sgk_toan_kntt_sheet_cfg_v1';
+    const THEME_KEY = 'sgk_toan_kntt_theme_v1';
+    const ADMIN_SESSION_KEY = 'sgk_toan_kntt_admin_v1';
+    let CLEAN_SNAPSHOT_HTML = '';
+
+    const state = {
+      gasUrl: DEFAULT_GAS_URL,
+      sheetId: DEFAULT_SHEET_ID,
+      sheetTab: DEFAULT_SHEET_TAB,
+      links: {},
+      hiddenIds: new Set(),
+      isAdmin: false,
+      teacherMode: true,
+      selectedGrade: 'all',
+      statusFilter: 'all',
+      search: '',
+      collapsed: new Set(),
+      activeLessonId: null,
+    };
+
+    function cloneObj(obj) {
+      return JSON.parse(JSON.stringify(obj || {}));
+    }
+
+    function canEdit() {
+      return state.isAdmin && state.teacherMode;
+    }
+
+    function setSyncStatus(mode, text) {
+      const dot = document.getElementById('sync-status-dot');
+      const label = document.getElementById('sync-status-text');
+      label.textContent = text;
+      dot.className = 'inline-block w-2 h-2 rounded-full ' + (
+        mode === 'ok' ? 'bg-emerald-500' :
+        mode === 'warn' ? 'bg-amber-400' : 'bg-blue-500 animate-pulse'
+      );
+    }
+
+    function loadState() {
+      try {
+        const cfg = JSON.parse(localStorage.getItem(SHEET_CFG_KEY) || 'null');
+        if (cfg && cfg.gasUrl !== undefined) state.gasUrl = cfg.gasUrl;
+        if (cfg && cfg.sheetId) state.sheetId = cfg.sheetId;
+        if (cfg && cfg.sheetTab) state.sheetTab = cfg.sheetTab;
+      } catch (e) {}
+
+      let saved = null;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) saved = JSON.parse(raw);
+      } catch (e) {}
+
+      const merged = cloneObj(DEFAULT_LINKS);
+      if (saved && typeof saved === 'object') {
+        Object.keys(saved).forEach(k => {
+          if (Array.isArray(saved[k])) merged[k] = saved[k];
+        });
+      }
+      state.links = merged;
+
+      // Trạng thái ẩn/hiện
+      let savedHidden = null;
+      try {
+        const rawH = localStorage.getItem(HIDDEN_KEY);
+        if (rawH) savedHidden = JSON.parse(rawH);
+      } catch (e) {}
+      if (Array.isArray(savedHidden)) {
+        state.hiddenIds = new Set(savedHidden);
+      } else if (Array.isArray(DEFAULT_HIDDEN)) {
+        state.hiddenIds = new Set(DEFAULT_HIDDEN);
+      }
+
+      try {
+        if (sessionStorage.getItem(ADMIN_SESSION_KEY) === '1') {
+          state.isAdmin = true;
+        }
+      } catch (e) {}
+
+      try {
+        const theme = localStorage.getItem(THEME_KEY);
+        if (theme === 'dark') document.documentElement.classList.add('dark');
+      } catch (e) {}
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('sheet')) state.sheetId = extractSheetId(params.get('sheet'));
+      if (params.get('api')) state.gasUrl = params.get('api');
+
+      document.getElementById('btn-open-sheet').href =
+        `https://docs.google.com/spreadsheets/d/${encodeURIComponent(state.sheetId)}/edit`;
+    }
+
+    function extractSheetId(input) {
+      const m = String(input || '').match(/\/d\/([a-zA-Z0-9-_]+)/);
+      return m ? m[1] : String(input || '').trim();
+    }
+
+    async function postToGas(payload) {
+      if (!state.gasUrl) return null;
+      const res = await fetch(state.gasUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    async function syncFromGoogleSheet(showNotification = false) {
+      setSyncStatus('loading', 'Đang đồng bộ từ Google Sheet...');
+      if (state.gasUrl) {
+        try {
+          const sep = state.gasUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${state.gasUrl}${sep}action=data`, { redirect: 'follow', cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (!data || !data.ok) throw new Error((data && data.error) || 'Lỗi API Apps Script');
+          state.links = data.links || {};
+          if (Array.isArray(data.hiddenIds)) state.hiddenIds = new Set(data.hiddenIds);
+          if (data.sheetUrl) document.getElementById('btn-open-sheet').href = data.sheetUrl;
+          saveLinksToStorage();
+          saveHiddenToStorage(false);
+          document.getElementById('sheet-help-banner').classList.add('hidden');
+          setSyncStatus('ok', `Đã đồng bộ qua Apps Script (${data.linkCount || 0} link 3D)`);
+          renderTree();
+          if (showNotification) showToast(`Đã đồng bộ ${data.linkCount || 0} link từ Sheet!`);
+          return;
+        } catch (err) {
+          // Fallback sang gviz bên dưới nếu Apps Script lỗi
+        }
+      }
+      const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(state.sheetId)}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(state.sheetTab)}`;
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]+)\);?/);
+        if (!match) throw new Error('Sheet chưa bật chia sẻ công khai');
+
+        const json = JSON.parse(match[1]);
+        const rows = (json.table && json.table.rows) || [];
+        const cols = (json.table && json.table.cols) || [];
+
+        const colNames = cols.map(c => String(c.label || '').trim().toLowerCase());
+        const idxOf = (name, fallback) => {
+          const i = colNames.indexOf(name);
+          return i >= 0 ? i : fallback;
+        };
+
+        const iId = idxOf('id', 0);
+        const iTitle = idxOf('ten_link', 5);
+        const iUrl = idxOf('url_mophong', 6);
+        const iType = idxOf('loai', 7);
+        const iHide = colNames.indexOf('an_hien');
+
+        const sheetLinks = {};
+        let linkCount = 0;
+
+        rows.forEach(r => {
+          const cells = r.c || [];
+          const val = (idx) => (idx >= 0 && cells[idx] && cells[idx].v != null ? String(cells[idx].v).trim() : '');
+          const id = val(iId);
+          if (!id || id === 'id') return;
+
+          if (iHide >= 0) {
+            const hideVal = val(iHide).toLowerCase();
+            if (['1', 'true', 'an', 'ẩn', 'hide'].includes(hideVal)) {
+              state.hiddenIds.add(id);
+            }
+          }
+
+          const linkUrl = val(iUrl);
+          if (!linkUrl) return;
+
+          const linkTitle = val(iTitle) || 'Mô phỏng 3D';
+          const linkType = val(iType) || '3d';
+          if (!sheetLinks[id]) sheetLinks[id] = [];
+          sheetLinks[id].push({ title: linkTitle, url: linkUrl, type: linkType });
+          linkCount++;
+        });
+
+        state.links = sheetLinks;
+        saveLinksToStorage();
+        saveHiddenToStorage();
+        document.getElementById('sheet-help-banner').classList.add('hidden');
+        setSyncStatus('ok', `Đã đồng bộ Google Sheet (${linkCount} link 3D)`);
+        renderTree();
+        if (showNotification) showToast(`Đã đồng bộ ${linkCount} link từ Google Sheet!`);
+      } catch (err) {
+        document.getElementById('sheet-help-banner').classList.remove('hidden');
+        setSyncStatus('warn', 'Chế độ ngoại tuyến (chưa đọc được Google Sheet)');
+        if (showNotification) showToast('Chưa đọc được Google Sheet — kiểm tra quyền chia sẻ "Anyone with the link"');
+      }
+    }
+
+    function saveLinksToStorage() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.links)); } catch (e) {}
+    }
+
+    function saveHiddenToStorage(syncApi = false) {
+      const arr = Array.from(state.hiddenIds);
+      try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(arr)); } catch (e) {}
+      if (syncApi && state.gasUrl && state.isAdmin) {
+        postToGas({ action: 'saveHidden', hiddenIds: arr, password: ADMIN_PASS }).catch(() => {});
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
+    }
+
+    // =========================================================================
+    // 4. TIỆN ÍCH TÌM KIẾM & THỐNG KÊ
+    // =========================================================================
+    function normalizeText(str) {
+      return (str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function getLessonLinks(lessonId) {
+      const arr = state.links[lessonId];
+      return Array.isArray(arr) ? arr : [];
+    }
+
+    function findLessonMeta(lessonId) {
+      for (const g of CURRICULUM) {
+        for (const v of g.volumes) {
+          for (const c of v.chapters) {
+            for (const l of c.lessons) {
+              if (l.id === lessonId) return { grade: g, volume: v, chapter: c, lesson: l };
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function isNodeHidden(gradeKey, volId, chapId, lessonId) {
+      if (state.hiddenIds.has(gradeKey)) return true;
+      if (volId && state.hiddenIds.has(volId)) return true;
+      if (chapId && state.hiddenIds.has(chapId)) return true;
+      if (lessonId && state.hiddenIds.has(lessonId)) return true;
+      return false;
+    }
+
+    function updateStats() {
+      let totalLessons = 0, linkedLessons = 0, totalLinks = 0;
+      const adminView = canEdit();
+
+      CURRICULUM.forEach(g => {
+        const gKey = 'grade-' + g.grade;
+        if (!adminView && state.hiddenIds.has(gKey)) return;
+        g.volumes.forEach(v => {
+          if (!adminView && state.hiddenIds.has(v.id)) return;
+          v.chapters.forEach(c => {
+            if (!adminView && state.hiddenIds.has(c.id)) return;
+            c.lessons.forEach(l => {
+              if (!adminView && state.hiddenIds.has(l.id)) return;
+              totalLessons++;
+              const links = getLessonLinks(l.id);
+              if (links.length > 0) { linkedLessons++; totalLinks += links.length; }
+            });
+          });
+        });
+      });
+
+      const pct = totalLessons > 0 ? Math.round((linkedLessons / totalLessons) * 100) : 0;
+      document.getElementById('stat-total-lessons').textContent = totalLessons;
+      document.getElementById('stat-linked-lessons').textContent = linkedLessons;
+      document.getElementById('stat-total-links').textContent = totalLinks;
+      document.getElementById('stat-progress-bar').style.width = pct + '%';
+      document.getElementById('stat-progress-text').textContent = pct + '%';
+    }
+
+    function countFolderStats(items, adminView) {
+      let total = 0, linked = 0;
+      items.forEach(l => {
+        if (!adminView && state.hiddenIds.has(l.id)) return;
+        total++;
+        if (getLessonLinks(l.id).length > 0) linked++;
+      });
+      return { total, linked };
+    }
+
+    function getTypeBadge(type) {
+      switch (type) {
+        case 'geogebra': return { label: 'GeoGebra', cls: 'bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300' };
+        case 'sbt': return { label: 'SBT 3D', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300' };
+        case 'other': return { label: 'Khác', cls: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200' };
+        default: return { label: '3D', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' };
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function renderHideButton(id, isHidden) {
+      if (!canEdit()) return '';
+      return `
+        <button type="button" data-toggle-hide="${id}"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border transition shrink-0 cursor-pointer ${
+            isHidden
+              ? 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100'
+              : 'border-slate-200 dark:border-nightBorder text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }"
+          title="${isHidden ? 'Nhấn để hiện lại nội dung này' : 'Nhấn để ẩn nội dung này khỏi học sinh'}">
+          <i data-lucide="${isHidden ? 'eye-off' : 'eye'}" class="w-3 h-3"></i>
+          <span>${isHidden ? 'Đang ẩn' : 'Ẩn'}</span>
+        </button>
+      `;
+    }
+
+    // =========================================================================
+    // 5. RENDER CÂY THƯ MỤC
+    // =========================================================================
+    function renderTree() {
+      updateStats();
+      const container = document.getElementById('tree-container');
+      const query = normalizeText(state.search.trim());
+      const adminView = canEdit();
+      const forceExpand = query.length > 0 || state.statusFilter !== 'all';
+
+      const gradeColors = {
+        '10': { badge: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300', folder: 'text-blue-500' },
+        '11': { badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300', folder: 'text-emerald-500' },
+        '12': { badge: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300', folder: 'text-indigo-500' }
+      };
+
+      let html = '';
+      let visibleGrades = 0;
+
+      CURRICULUM.forEach(gradeObj => {
+        if (state.selectedGrade !== 'all' && state.selectedGrade !== gradeObj.grade) return;
+
+        const gKey = 'grade-' + gradeObj.grade;
+        const gHidden = state.hiddenIds.has(gKey);
+        if (!adminView && gHidden) return;
+
+        const gColor = gradeColors[gradeObj.grade];
+        const allGradeLessons = gradeObj.volumes.flatMap(v => v.chapters.flatMap(c => c.lessons));
+        const gStats = countFolderStats(allGradeLessons, adminView);
+        const gCollapsed = !forceExpand && state.collapsed.has(gKey);
+
+        let volumesHtml = '';
+        gradeObj.volumes.forEach(vol => {
+          const vKey = vol.id;
+          const vHidden = state.hiddenIds.has(vKey);
+          if (!adminView && vHidden) return;
+
+          const allVolLessons = vol.chapters.flatMap(c => c.lessons);
+          const vStats = countFolderStats(allVolLessons, adminView);
+          const vCollapsed = !forceExpand && state.collapsed.has(vKey);
+
+          let chaptersHtml = '';
+          vol.chapters.forEach(chap => {
+            const cKey = chap.id;
+            const cHidden = state.hiddenIds.has(cKey);
+            if (!adminView && cHidden) return;
+
+            const cStats = countFolderStats(chap.lessons, adminView);
+            const cCollapsed = !forceExpand && state.collapsed.has(cKey);
+            const chapMatches = query && normalizeText(chap.title).includes(query);
+
+            let lessonsHtml = '';
+            chap.lessons.forEach(lesson => {
+              const lHidden = state.hiddenIds.has(lesson.id);
+              if (!adminView && lHidden) return;
+
+              const effectiveHidden = gHidden || vHidden || cHidden || lHidden;
+              const links = getLessonLinks(lesson.id);
+              const hasLinks = links.length > 0;
+
+              if (state.statusFilter === 'linked' && !hasLinks) return;
+              if (state.statusFilter === 'unlinked' && hasLinks) return;
+              if (state.statusFilter === 'hidden' && !effectiveHidden) return;
+
+              if (query && !chapMatches) {
+                const hay = normalizeText(lesson.title + ' ' + lesson.id + ' ' + links.map(x => x.title).join(' '));
+                if (!hay.includes(query)) return;
+              }
+
+              const iconName = lesson.isReview ? 'clipboard-check' : (lesson.isActivity ? 'compass' : 'file-text');
+              const iconColor = hasLinks ? 'text-emerald-500' : (lesson.isReview ? 'text-amber-500' : 'text-slate-400 dark:text-slate-500');
+
+              const linkPills = links.map((lk, idx) => {
+                const badge = getTypeBadge(lk.type);
+                const safeUrl = escapeHtml(lk.url);
+                const safeTitle = escapeHtml(lk.title);
+                return `
+                  <div class="inline-flex items-center rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 overflow-hidden text-xs">
+                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" data-smart-link="1" data-lesson-id="${lesson.id}" data-link-idx="${idx}"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1 font-medium text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition"
+                      title="Mở mô phỏng: ${safeUrl}">
+                      <span class="px-1.5 py-0.2 rounded text-[10px] font-bold ${badge.cls}">${badge.label}</span>
+                      <span>${safeTitle}</span>
+                      <i data-lucide="external-link" class="w-3 h-3 opacity-70"></i>
+                    </a>
+                    <button type="button" data-action="preview" data-lesson-id="${lesson.id}" data-link-idx="${idx}"
+                      class="px-1.5 py-1 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-l border-emerald-200 dark:border-emerald-900/60 cursor-pointer"
+                      title="Xem nhanh trong cửa sổ">
+                      <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                `;
+              }).join('');
+
+              const editBtn = adminView ? `
+                <button type="button" data-action="edit-lesson" data-lesson-id="${lesson.id}"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition shrink-0 cursor-pointer ${
+                    hasLinks
+                      ? 'border-slate-200 dark:border-nightBorder text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      : 'border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50'
+                  }">
+                  <i data-lucide="${hasLinks ? 'pencil' : 'plus'}" class="w-3 h-3"></i>
+                  <span>${hasLinks ? 'Sửa link' : 'Chèn link 3D'}</span>
+                </button>
+              ` : '';
+
+              lessonsHtml += `
+                <div class="group pl-6 pr-3 py-2 rounded-lg hover:bg-slate-100/80 dark:hover:bg-slate-800/40 transition flex flex-col gap-1.5 ${lHidden ? 'opacity-50 bg-rose-50/40 dark:bg-rose-950/10' : ''}">
+                  <div class="flex items-start sm:items-center justify-between gap-2">
+                    <div class="flex items-start sm:items-center gap-2 min-w-0">
+                      <i data-lucide="${iconName}" class="w-4 h-4 mt-0.5 sm:mt-0 shrink-0 ${iconColor}"></i>
+                      <span class="text-sm font-medium text-slate-800 dark:text-slate-100 leading-snug ${lHidden ? 'line-through decoration-rose-400' : ''}">${escapeHtml(lesson.title)}</span>
+                      <span class="hidden md:inline-block px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800/70 shrink-0">${lesson.id}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${renderHideButton(lesson.id, lHidden)}
+                      ${editBtn}
+                    </div>
+                  </div>
+                  ${hasLinks ? `<div class="pl-6 flex flex-wrap gap-1.5">${linkPills}</div>` : ''}
+                </div>
+              `;
+            });
+
+            if (!lessonsHtml) return;
+
+            chaptersHtml += `
+              <div class="pl-5 ${cHidden ? 'opacity-55' : ''}">
+                <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800/50 transition">
+                  <button type="button" data-toggle="${cKey}" class="flex-1 flex items-center gap-2 min-w-0 text-left cursor-pointer">
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 chevron-rotate ${cCollapsed ? '' : 'chevron-open'} shrink-0"></i>
+                    <i data-lucide="${cCollapsed ? 'folder' : 'folder-open'}" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                    <span class="text-sm font-semibold text-slate-700 dark:text-slate-200 truncate ${cHidden ? 'line-through decoration-rose-400' : ''}">${escapeHtml(chap.title)}</span>
+                  </button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${renderHideButton(cKey, cHidden)}
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                      cStats.linked > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                    }">${cStats.linked}/${cStats.total}</span>
+                  </div>
+                </div>
+                <div class="${cCollapsed ? 'hidden' : ''} tree-line ml-2 mt-0.5 space-y-0.5">${lessonsHtml}</div>
+              </div>
+            `;
+          });
+
+          if (!chaptersHtml) return;
+
+          volumesHtml += `
+            <div class="pl-3 sm:pl-4 ${vHidden ? 'opacity-55' : ''}">
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800/50 transition">
+                <button type="button" data-toggle="${vKey}" class="flex-1 flex items-center gap-2 text-left cursor-pointer">
+                  <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 chevron-rotate ${vCollapsed ? '' : 'chevron-open'}"></i>
+                  <i data-lucide="book-open" class="w-4 h-4 text-slate-500 dark:text-slate-400"></i>
+                  <span class="text-sm font-bold text-slate-800 dark:text-slate-100 ${vHidden ? 'line-through decoration-rose-400' : ''}">${escapeHtml(vol.title)}</span>
+                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                  ${renderHideButton(vKey, vHidden)}
+                  <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">${vStats.linked}/${vStats.total} bài có 3D</span>
+                </div>
+              </div>
+              <div class="${vCollapsed ? 'hidden' : ''} tree-line ml-2 mt-1 space-y-1">${chaptersHtml}</div>
+            </div>
+          `;
+        });
+
+        if (!volumesHtml) return;
+        visibleGrades++;
+
+        html += `
+          <div class="rounded-2xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard shadow-sm overflow-hidden ${gHidden ? 'opacity-60' : ''}">
+            <div class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-900/40 hover:bg-slate-100/80 dark:hover:bg-slate-800/50 border-b border-slate-100 dark:border-nightBorder transition">
+              <button type="button" data-toggle="${gKey}" class="flex-1 flex items-center gap-2.5 min-w-0 text-left cursor-pointer">
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 chevron-rotate ${gCollapsed ? '' : 'chevron-open'} shrink-0"></i>
+                <i data-lucide="${gCollapsed ? 'folder' : 'folder-open'}" class="w-5 h-5 ${gColor.folder} shrink-0"></i>
+                <span class="text-sm sm:text-base font-bold truncate ${gHidden ? 'line-through decoration-rose-400' : ''}">${escapeHtml(gradeObj.title)}</span>
+              </button>
+              <div class="flex items-center gap-2 shrink-0">
+                ${renderHideButton(gKey, gHidden)}
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${gColor.badge}">${gStats.linked}/${gStats.total} bài</span>
+              </div>
+            </div>
+            <div class="${gCollapsed ? 'hidden' : ''} p-2 sm:p-3 space-y-2">${volumesHtml}</div>
+          </div>
+        `;
+      });
+
+      if (visibleGrades === 0) {
+        html = `
+          <div class="rounded-2xl border border-dashed border-slate-300 dark:border-nightBorder bg-white dark:bg-nightCard p-10 text-center space-y-2">
+            <i data-lucide="folder-search" class="w-10 h-10 text-slate-400 mx-auto"></i>
+            <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Không có nội dung phù hợp để hiển thị</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Thử đổi từ khóa tìm kiếm, chọn bộ lọc "Tất cả" hoặc kiểm tra các mục đang ẩn trong chế độ Admin.</p>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. MODALS & XUẤT FILE
+    // =========================================================================
+    function openLessonModal(lessonId) {
+      const meta = findLessonMeta(lessonId);
+      if (!meta) return;
+      state.activeLessonId = lessonId;
+      document.getElementById('modal-lesson-code').textContent = lessonId;
+      document.getElementById('modal-lesson-grade').textContent = `Toán ${meta.grade.grade} • ${meta.volume.title}`;
+      document.getElementById('modal-lesson-title').textContent = meta.lesson.title;
+      resetLinkForm();
+      renderModalLinks();
+      document.getElementById('link-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeLessonModal() {
+      document.getElementById('link-modal').classList.add('hidden');
+      state.activeLessonId = null;
+    }
+
+    function resetLinkForm() {
+      document.getElementById('edit-link-index').value = '-1';
+      document.getElementById('link-title').value = '';
+      document.getElementById('link-url').value = '';
+      document.getElementById('link-type').value = '3d';
+      document.getElementById('form-heading').textContent = '+ Thêm link mô phỏng 3D mới';
+      document.getElementById('form-submit-label').textContent = 'Lưu link vào bài học';
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+    }
+
+    function renderModalLinks() {
+      const listEl = document.getElementById('modal-links-list');
+      const links = getLessonLinks(state.activeLessonId);
+      if (links.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-slate-500 dark:text-slate-400 italic py-3 px-3 rounded-lg border border-dashed border-slate-200 dark:border-nightBorder text-center">Chưa có link mô phỏng 3D nào được gắn cho bài này.</div>`;
+        return;
+      }
+      listEl.innerHTML = links.map((lk, idx) => {
+        const badge = getTypeBadge(lk.type);
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-night">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${badge.cls}">${badge.label}</span>
+                <span class="text-xs font-semibold truncate">${escapeHtml(lk.title)}</span>
+              </div>
+              <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(lk.url)}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <a href="${escapeHtml(lk.url)}" target="_blank" rel="noopener noreferrer" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Mở thử link"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
+              <button type="button" data-modal-action="edit" data-idx="${idx}" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Sửa"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button type="button" data-modal-action="delete" data-idx="${idx}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Xóa"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function resolveRunnableUrl(rawUrl) {
+      const u = String(rawUrl || '').trim();
+      const ghMatch = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/i);
+      if (ghMatch) {
+        return {
+          type: 'github',
+          rawUrl: `https://raw.githubusercontent.com/${ghMatch[1]}/${ghMatch[2]}/${ghMatch[3]}/${ghMatch[4]}`,
+          tabUrl: `https://htmlpreview.github.io/?${u}`
+        };
+      }
+      if (/^https?:\/\/drive\.google\.com\//i.test(u)) {
+        return { type: 'gdrive', rawUrl: u, tabUrl: u };
+      }
+      return { type: 'direct', rawUrl: u, tabUrl: u };
+    }
+
+    async function openPreviewModal(lessonId, idx) {
+      const lk = getLessonLinks(lessonId)[idx];
+      if (!lk) return;
+      const info = resolveRunnableUrl(lk.url);
+      const iframe = document.getElementById('preview-iframe');
+      document.getElementById('preview-title').textContent = lk.title;
+      document.getElementById('preview-open-tab').href = info.tabUrl;
+      iframe.removeAttribute('srcdoc');
+      iframe.src = 'about:blank';
+      document.getElementById('preview-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+
+      if (info.type === 'github') {
+        try {
+          const res = await fetch(info.rawUrl);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const htmlText = await res.text();
+          iframe.srcdoc = htmlText;
+        } catch (e) {
+          iframe.src = info.tabUrl;
+        }
+      } else if (info.type === 'gdrive') {
+        const fidMatch = info.rawUrl.match(/\/d\/([a-zA-Z0-9-_]+)/) || info.rawUrl.match(/[?&]id=([a-zA-Z0-9-_]+)/);
+        if (state.gasUrl && fidMatch) {
+          iframe.srcdoc = '<div style="background:#091022;color:#94a3b8;font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;">Đang tải mô phỏng 3D từ Google Drive qua Apps Script...</div>';
+          try {
+            const sep = state.gasUrl.includes('?') ? '&' : '?';
+            const res = await fetch(`${state.gasUrl}${sep}action=driveHtml&fileId=${encodeURIComponent(fidMatch[1])}`, { redirect: 'follow' });
+            const d = await res.json();
+            if (d && d.ok && d.html) {
+              iframe.srcdoc = d.html;
+              return;
+            }
+          } catch (e) {}
+        }
+        iframe.srcdoc = `<!DOC' + 'TYPE html><ht' + 'ml lang="vi"><bo' + 'dy style="margin:0;background:#091022;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;box-sizing:border-box;"><div style="max-width:560px;background:#111a33;border:1px solid #1e2c4f;border-radius:16px;padding:24px;line-height:1.6;"><h2 style="margin:0 0 10px;font-size:18px;color:#fbbf24;">Google Drive không chạy trực tiếp file HTML</h2><p style="margin:0 0 12px;font-size:14px;color:#cbd5e1;">Vì lý do bảo mật, Google Drive chỉ hiển thị file <code>.html</code> dưới dạng mã nguồn (code) chứ không chạy mô phỏng 3D.</p><p style="margin:0 0 8px;font-size:14px;font-weight:600;color:#fff;">Cách khắc phục nhanh:</p><ul style="margin:0 0 16px;padding-left:20px;font-size:13px;color:#cbd5e1;"><li><b>Cách 1 (Chạy trên máy):</b> Tải các file mô phỏng 3D về đặt <b>cùng thư mục</b> với file này, rồi điền tên file vào Sheet (ví dụ: <code>./11B4.1_MoPhong.html</code>).</li><li><b>Cách 2 (Chạy online):</b> Đưa file HTML lên <b>GitHub / GitHub Pages</b> hoặc kéo thả lên <b>Netlify Drop</b> (<code>app.netlify.com/drop</code>) rồi dán link vào Sheet.</li></ul></div></bo' + 'dy></ht' + 'ml>`;
+      } else {
+        iframe.src = info.rawUrl;
+      }
+    }
+
+    function closePreviewModal() {
+      document.getElementById('preview-modal').classList.add('hidden');
+      const iframe = document.getElementById('preview-iframe');
+      iframe.removeAttribute('srcdoc');
+      iframe.src = 'about:blank';
+    }
+
+    function downloadBlob(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportStandaloneHtml() {
+      if (!CLEAN_SNAPSHOT_HTML) return;
+      const linksSerialized = JSON.stringify(state.links, null, 2);
+      const hiddenSerialized = JSON.stringify(Array.from(state.hiddenIds));
+      let updated = CLEAN_SNAPSHOT_HTML.replace(
+        /\/\*__LINKS_DATA_START__\*\/[\s\S]*?\/\*__LINKS_DATA_END__\*\//,
+        '/*__LINKS_DATA_START__*/' + linksSerialized + '/*__LINKS_DATA_END__*/'
+      );
+      updated = updated.replace(
+        /\/\*__HIDDEN_DATA_START__\*\/[\s\S]*?\/\*__HIDDEN_DATA_END__\*\//,
+        '/*__HIDDEN_DATA_START__*/' + hiddenSerialized + '/*__HIDDEN_DATA_END__*/'
+      );
+      updated = updated.replace(
+        /\/\*__GAS_URL_START__\*\/[\s\S]*?\/\*__GAS_URL_END__\*\//,
+        '/*__GAS_URL_START__*/' + JSON.stringify(state.gasUrl || '') + '/*__GAS_URL_END__*/'
+      );
+      downloadBlob(updated, 'index.html', 'text/html;charset=utf-8');
+      showToast('Đã xuất file HTML kèm link & trạng thái ẩn/hiện!');
+    }
+
+    function exportJson() {
+      const payload = { links: state.links, hiddenIds: Array.from(state.hiddenIds) };
+      downloadBlob(JSON.stringify(payload, null, 2), 'dulieu_sgk_toan_kntt_3d.json', 'application/json;charset=utf-8');
+      showToast('Đã xuất file JSON!');
+    }
+
+    function importJson(file) {
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid');
+          if (parsed.links && typeof parsed.links === 'object') {
+            state.links = parsed.links;
+            if (Array.isArray(parsed.hiddenIds)) state.hiddenIds = new Set(parsed.hiddenIds);
+          } else {
+            state.links = parsed;
+          }
+          saveLinksToStorage();
+          saveHiddenToStorage(true);
+          renderTree();
+          showToast('Đã nhập dữ liệu thành công!');
+        } catch (err) {
+          showToast('File JSON không hợp lệ!');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 7. KHỞI TẠO & CẬP NHẬT GIAO DIỆN ADMIN
+    // =========================================================================
+    function setAllCollapsed(collapse) {
+      state.collapsed.clear();
+      if (collapse) {
+        CURRICULUM.forEach(g => g.volumes.forEach(v => v.chapters.forEach(c => state.collapsed.add(c.id))));
+      }
+      renderTree();
+    }
+
+    function openAdminLoginModal() {
+      document.getElementById('admin-error').classList.add('hidden');
+      document.getElementById('admin-password').value = '';
+      document.getElementById('admin-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('admin-password').focus(), 50);
+    }
+
+    function updateAuthAndModeUI() {
+      const syncBtn = document.getElementById('btn-sync-sheet');
+      const openSheetBtn = document.getElementById('btn-open-sheet');
+      const authBtn = document.getElementById('btn-admin-auth');
+      const authLabel = document.getElementById('admin-auth-label');
+      const modeBtn = document.getElementById('btn-toggle-mode');
+      const exportBtn = document.getElementById('btn-export-html');
+      const settingsWrap = document.getElementById('admin-settings-wrap');
+      const hiddenChip = document.getElementById('filter-hidden-chip');
+      const toolbarHint = document.getElementById('toolbar-hint');
+      const modeLabel = document.getElementById('mode-label');
+
+      if (state.isAdmin) {
+        authLabel.textContent = 'Admin (Đăng xuất)';
+        syncBtn.classList.remove('hidden');
+        openSheetBtn.classList.remove('hidden');
+        authBtn.classList.remove('hidden');
+        modeBtn.classList.remove('hidden');
+        exportBtn.classList.remove('hidden');
+        settingsWrap.classList.remove('hidden');
+        hiddenChip.classList.remove('hidden');
+        toolbarHint.classList.remove('hidden');
+        modeLabel.textContent = state.teacherMode ? 'Chế độ: Quản trị' : 'Chế độ: Xem thử HS';
+      } else {
+        syncBtn.classList.add('hidden');
+        openSheetBtn.classList.add('hidden');
+        authBtn.classList.add('hidden');
+        modeBtn.classList.add('hidden');
+        exportBtn.classList.add('hidden');
+        settingsWrap.classList.add('hidden');
+        hiddenChip.classList.add('hidden');
+        toolbarHint.classList.add('hidden');
+        if (state.statusFilter === 'hidden') state.statusFilter = 'all';
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function bindEvents() {
+      document.getElementById('tree-container').addEventListener('click', (e) => {
+        const hideBtn = e.target.closest('[data-toggle-hide]');
+        if (hideBtn) {
+          e.stopPropagation();
+          if (!canEdit()) return;
+          const id = hideBtn.getAttribute('data-toggle-hide');
+          if (state.hiddenIds.has(id)) {
+            state.hiddenIds.delete(id);
+            showToast('Đã hiện lại nội dung!');
+          } else {
+            state.hiddenIds.add(id);
+            showToast('Đã ẩn nội dung khỏi học sinh!');
+          }
+          saveHiddenToStorage();
+          renderTree();
+          return;
+        }
+
+        const toggleBtn = e.target.closest('[data-toggle]');
+        if (toggleBtn) {
+          const key = toggleBtn.getAttribute('data-toggle');
+          if (state.collapsed.has(key)) state.collapsed.delete(key);
+          else state.collapsed.add(key);
+          renderTree();
+          return;
+        }
+
+        const editBtn = e.target.closest('[data-action="edit-lesson"]');
+        if (editBtn) { openLessonModal(editBtn.getAttribute('data-lesson-id')); return; }
+
+        const smartLink = e.target.closest('[data-smart-link]');
+        if (smartLink) {
+          const href = smartLink.getAttribute('href') || '';
+          if (/^https?:\/\/(github\.com|drive\.google\.com)\//i.test(href)) {
+            e.preventDefault();
+            openPreviewModal(smartLink.getAttribute('data-lesson-id'), Number(smartLink.getAttribute('data-link-idx')));
+            return;
+          }
+        }
+
+        const prevBtn = e.target.closest('[data-action="preview"]');
+        if (prevBtn) openPreviewModal(prevBtn.getAttribute('data-lesson-id'), Number(prevBtn.getAttribute('data-link-idx')));
+      });
+
+      // Secret Admin Login triggers: Double-click logo icon OR Ctrl+Shift+A
+      const secretLogo = document.getElementById('secret-logo-trigger');
+      secretLogo.addEventListener('dblclick', () => {
+        if (!state.isAdmin) openAdminLoginModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          if (!state.isAdmin) openAdminLoginModal();
+        }
+      });
+
+      // Admin Logout
+      document.getElementById('btn-admin-auth').addEventListener('click', () => {
+        if (state.isAdmin) {
+          state.isAdmin = false;
+          try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch (e) {}
+          updateAuthAndModeUI();
+          renderTree();
+          showToast('Đã đăng xuất Admin!');
+        }
+      });
+
+      document.getElementById('btn-close-admin-modal').addEventListener('click', () => {
+        document.getElementById('admin-modal').classList.add('hidden');
+      });
+
+      document.getElementById('admin-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'admin-modal') document.getElementById('admin-modal').classList.add('hidden');
+      });
+
+      document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const u = document.getElementById('admin-username').value.trim();
+        const p = document.getElementById('admin-password').value;
+        if (u === ADMIN_USER && p === ADMIN_PASS) {
+          state.isAdmin = true;
+          state.teacherMode = true;
+          try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch (err) {}
+          document.getElementById('admin-modal').classList.add('hidden');
+          updateAuthAndModeUI();
+          renderTree();
+          showToast('Đăng nhập Admin thành công!');
+        } else {
+          document.getElementById('admin-error').classList.remove('hidden');
+        }
+      });
+
+      document.querySelectorAll('.grade-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedGrade = btn.getAttribute('data-grade');
+          document.querySelectorAll('.grade-tab').forEach(b => {
+            const active = b.getAttribute('data-grade') === state.selectedGrade;
+            b.className = active
+              ? 'grade-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-blue-600 text-white'
+              : 'grade-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+          });
+          renderTree();
+        });
+      });
+
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.statusFilter = btn.getAttribute('data-filter');
+          document.querySelectorAll('.filter-chip').forEach(b => {
+            const active = b.getAttribute('data-filter') === state.statusFilter;
+            const isHiddenChip = b.id === 'filter-hidden-chip';
+            b.className = (isHiddenChip && !state.isAdmin ? 'hidden ' : '') + (active
+              ? 'filter-chip px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
+              : 'filter-chip px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700');
+          });
+          renderTree();
+        });
+      });
+
+      const searchInput = document.getElementById('search-input');
+      const clearSearchBtn = document.getElementById('btn-clear-search');
+      searchInput.addEventListener('input', () => {
+        state.search = searchInput.value;
+        clearSearchBtn.classList.toggle('hidden', !state.search);
+        renderTree();
+      });
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        state.search = '';
+        clearSearchBtn.classList.add('hidden');
+        renderTree();
+      });
+
+      document.getElementById('btn-expand-all').addEventListener('click', () => setAllCollapsed(false));
+      document.getElementById('btn-collapse-all').addEventListener('click', () => setAllCollapsed(true));
+      document.getElementById('btn-sync-sheet').addEventListener('click', () => syncFromGoogleSheet(true));
+      document.getElementById('btn-close-banner').addEventListener('click', () => {
+        document.getElementById('sheet-help-banner').classList.add('hidden');
+      });
+
+      document.getElementById('btn-toggle-mode').addEventListener('click', () => {
+        state.teacherMode = !state.teacherMode;
+        updateAuthAndModeUI();
+        renderTree();
+      });
+
+      document.getElementById('btn-theme').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch (e) {}
+      });
+
+      document.getElementById('btn-export-html').addEventListener('click', exportStandaloneHtml);
+
+      const dropdown = document.getElementById('data-menu-dropdown');
+      document.getElementById('btn-data-menu').addEventListener('click', (e) => {
+        e.stopPropagation();
+        dropdown.classList.toggle('hidden');
+      });
+      document.addEventListener('click', () => dropdown.classList.add('hidden'));
+
+      document.getElementById('btn-show-all-hidden').addEventListener('click', () => {
+        state.hiddenIds.clear();
+        saveHiddenToStorage(true);
+        renderTree();
+        showToast('Đã hiện lại toàn bộ nội dung!');
+      });
+
+      document.getElementById('btn-sheet-settings').addEventListener('click', () => {
+        document.getElementById('input-gas-url').value = state.gasUrl || '';
+        document.getElementById('input-sheet-id').value = state.sheetId;
+        document.getElementById('input-sheet-tab').value = state.sheetTab;
+        document.getElementById('sheet-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-sheet-modal').addEventListener('click', () => {
+        document.getElementById('sheet-modal').classList.add('hidden');
+      });
+      document.getElementById('sheet-settings-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.gasUrl = document.getElementById('input-gas-url').value.trim();
+        state.sheetId = extractSheetId(document.getElementById('input-sheet-id').value);
+        state.sheetTab = document.getElementById('input-sheet-tab').value.trim() || DEFAULT_SHEET_TAB;
+        try { localStorage.setItem(SHEET_CFG_KEY, JSON.stringify({ gasUrl: state.gasUrl, sheetId: state.sheetId, sheetTab: state.sheetTab })); } catch (err) {}
+        document.getElementById('btn-open-sheet').href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(state.sheetId)}/edit`;
+        document.getElementById('sheet-modal').classList.add('hidden');
+        syncFromGoogleSheet(true);
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', exportJson);
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) importJson(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-reset-links').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-cancel-reset').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(HIDDEN_KEY);
+        } catch (e) {}
+        state.links = cloneObj(DEFAULT_LINKS);
+        state.hiddenIds = new Set(DEFAULT_HIDDEN);
+        document.getElementById('confirm-modal').classList.add('hidden');
+        syncFromGoogleSheet(true);
+      });
+
+      document.getElementById('btn-close-modal').addEventListener('click', closeLessonModal);
+      document.getElementById('link-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'link-modal') closeLessonModal();
+      });
+      document.getElementById('btn-cancel-edit').addEventListener('click', resetLinkForm);
+
+      document.getElementById('modal-links-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-modal-action]');
+        if (!btn || !state.activeLessonId) return;
+        const action = btn.getAttribute('data-modal-action');
+        const idx = Number(btn.getAttribute('data-idx'));
+        const links = getLessonLinks(state.activeLessonId);
+        if (action === 'edit' && links[idx]) {
+          document.getElementById('edit-link-index').value = String(idx);
+          document.getElementById('link-title').value = links[idx].title;
+          document.getElementById('link-url').value = links[idx].url;
+          document.getElementById('link-type').value = links[idx].type || '3d';
+          document.getElementById('form-heading').textContent = 'Sửa link mô phỏng 3D';
+          document.getElementById('form-submit-label').textContent = 'Cập nhật link';
+          document.getElementById('btn-cancel-edit').classList.remove('hidden');
+        } else if (action === 'delete') {
+          const next = links.filter((_, i) => i !== idx);
+          if (next.length > 0) state.links[state.activeLessonId] = next;
+          else delete state.links[state.activeLessonId];
+          saveLinksToStorage();
+          if (state.gasUrl && state.isAdmin) {
+            postToGas({ action: 'saveLinks', lessonId: state.activeLessonId, links: next, password: ADMIN_PASS }).catch(() => {});
+          }
+          renderModalLinks();
+          renderTree();
+          showToast('Đã xóa link!');
+        }
+      });
+
+      document.getElementById('link-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!state.activeLessonId) return;
+        const title = document.getElementById('link-title').value.trim();
+        const url = document.getElementById('link-url').value.trim();
+        const type = document.getElementById('link-type').value;
+        const idx = Number(document.getElementById('edit-link-index').value);
+        if (!title || !url) return;
+        const current = getLessonLinks(state.activeLessonId).slice();
+        if (idx >= 0 && idx < current.length) current[idx] = { title, url, type };
+        else current.push({ title, url, type });
+        state.links[state.activeLessonId] = current;
+        saveLinksToStorage();
+        if (state.gasUrl && state.isAdmin) {
+          postToGas({ action: 'saveLinks', lessonId: state.activeLessonId, links: current, password: ADMIN_PASS })
+            .then(d => showToast(d && d.ok ? 'Đã lưu trực tiếp vào Google Sheet!' : 'Đã lưu cục bộ!'))
+            .catch(() => showToast('Đã lưu cục bộ!'));
+        } else {
+          showToast('Đã lưu link mô phỏng 3D!');
+        }
+        resetLinkForm();
+        renderModalLinks();
+        renderTree();
+      });
+
+      document.getElementById('btn-close-preview').addEventListener('click', closePreviewModal);
+    }
+
+    function initApp() {
+      try {
+        CLEAN_SNAPSHOT_HTML = '<!DOC' + 'TYPE html>\n' + document.documentElement.outerHTML;
+        loadState();
+        updateAuthAndModeUI();
+        bindEvents();
+        renderTree();
+        syncFromGoogleSheet(false);
+      } catch (err) {
+        var el = document.getElementById('sync-status-text');
+        if (el) el.textContent = 'Lỗi khởi tạo: ' + (err && err.message ? err.message : err);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
