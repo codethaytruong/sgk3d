@@ -1013,7 +1013,11 @@
       const arr = Array.from(state.hiddenIds);
       try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(arr)); } catch (e) {}
       if (syncApi && state.gasUrl && state.isAdmin) {
-        postToGas({ action: 'saveHidden', hiddenIds: arr, password: ADMIN_PASS }).catch(() => {});
+        postToGas({ action: 'saveHidden', hiddenIds: arr, password: ADMIN_PASS })
+          .then(d => {
+            if (d && d.ok) showToast('Đã lưu trạng thái ẩn/hiện lên Sheet!');
+          })
+          .catch(() => {});
       }
     }
 
@@ -1427,16 +1431,21 @@
       } else if (info.type === 'gdrive') {
         const fidMatch = info.rawUrl.match(/\/d\/([a-zA-Z0-9-_]+)/) || info.rawUrl.match(/[?&]id=([a-zA-Z0-9-_]+)/);
         if (state.gasUrl && fidMatch) {
+          const sep = state.gasUrl.includes('?') ? '&' : '?';
+          document.getElementById('preview-open-tab').href = `${state.gasUrl}${sep}action=run&fileId=${encodeURIComponent(fidMatch[1])}`;
           iframe.srcdoc = '<div style="background:#091022;color:#94a3b8;font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;">Đang tải mô phỏng 3D từ Google Drive qua Apps Script...</div>';
           try {
-            const sep = state.gasUrl.includes('?') ? '&' : '?';
             const res = await fetch(`${state.gasUrl}${sep}action=driveHtml&fileId=${encodeURIComponent(fidMatch[1])}`, { redirect: 'follow' });
             const d = await res.json();
             if (d && d.ok && d.html) {
               iframe.srcdoc = d.html;
               return;
             }
-          } catch (e) {}
+            throw new Error((d && d.error) || 'Không nhận được dữ liệu HTML từ Code.gs');
+          } catch (e) {
+            iframe.srcdoc = `<div style="background:#091022;color:#fda4af;font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;padding:24px;text-align:center;"><div><h3 style="margin:0 0 8px;color:#fbbf24;">Chưa tải được file HTML từ Google Drive</h3><p style="margin:0;font-size:13px;color:#cbd5e1;">Chi tiết: ${escapeHtml(e && e.message ? e.message : String(e))}<br><br>Hãy kiểm tra lại trong Apps Script: đã lưu <b>Code.gs</b> mới, cấp quyền <b>DriveApp</b> và chọn <b>Triển khai → Phiên bản mới</b> chưa.</p></div></div>`;
+            return;
+          }
         }
         iframe.srcdoc = `<!DOC' + 'TYPE html><ht' + 'ml lang="vi"><bo' + 'dy style="margin:0;background:#091022;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;box-sizing:border-box;"><div style="max-width:560px;background:#111a33;border:1px solid #1e2c4f;border-radius:16px;padding:24px;line-height:1.6;"><h2 style="margin:0 0 10px;font-size:18px;color:#fbbf24;">Google Drive không chạy trực tiếp file HTML</h2><p style="margin:0 0 12px;font-size:14px;color:#cbd5e1;">Vì lý do bảo mật, Google Drive chỉ hiển thị file <code>.html</code> dưới dạng mã nguồn (code) chứ không chạy mô phỏng 3D.</p><p style="margin:0 0 8px;font-size:14px;font-weight:600;color:#fff;">Cách khắc phục nhanh:</p><ul style="margin:0 0 16px;padding-left:20px;font-size:13px;color:#cbd5e1;"><li><b>Cách 1 (Chạy trên máy):</b> Tải các file mô phỏng 3D về đặt <b>cùng thư mục</b> với file này, rồi điền tên file vào Sheet (ví dụ: <code>./11B4.1_MoPhong.html</code>).</li><li><b>Cách 2 (Chạy online):</b> Đưa file HTML lên <b>GitHub / GitHub Pages</b> hoặc kéo thả lên <b>Netlify Drop</b> (<code>app.netlify.com/drop</code>) rồi dán link vào Sheet.</li></ul></div></bo' + 'dy></ht' + 'ml>`;
       } else {
@@ -1574,15 +1583,12 @@
           e.stopPropagation();
           if (!canEdit()) return;
           const id = hideBtn.getAttribute('data-toggle-hide');
-          if (state.hiddenIds.has(id)) {
-            state.hiddenIds.delete(id);
-            showToast('Đã hiện lại nội dung!');
-          } else {
-            state.hiddenIds.add(id);
-            showToast('Đã ẩn nội dung khỏi học sinh!');
-          }
-          saveHiddenToStorage();
+          const willHide = !state.hiddenIds.has(id);
+          if (willHide) state.hiddenIds.add(id);
+          else state.hiddenIds.delete(id);
+          saveHiddenToStorage(true);
           renderTree();
+          showToast(willHide ? 'Đã ẩn nội dung khỏi học sinh!' : 'Đã hiện lại nội dung!');
           return;
         }
 
