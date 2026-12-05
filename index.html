@@ -156,6 +156,13 @@
             <span>VẼ HÌNH</span>
           </button>
 
+          <button id="btn-open-feedback" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white shadow-sm transition cursor-pointer"
+            title="Gửi góp ý hoặc mong muốn thêm tính năng">
+            <i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i>
+            <span>Góp ý</span>
+          </button>
+
           <button id="btn-theme" type="button"
             class="p-2 rounded-lg border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             title="Chuyển giao diện Sáng / Tối">
@@ -458,6 +465,58 @@
         <button id="btn-cancel-reset" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-nightBorder hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Hủy</button>
         <button id="btn-confirm-reset" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">Đồng ý khôi phục</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Góp ý / Mong muốn -->
+  <div id="feedback-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-nightBorder bg-white dark:bg-nightCard p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <i data-lucide="message-square-plus" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold">Góp ý / Mong muốn</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Ý kiến của bạn sẽ được lưu trực tiếp về hệ thống</p>
+          </div>
+        </div>
+        <button id="btn-close-feedback" type="button" class="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="feedback-form" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="fb-name" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Họ tên / Vai trò</label>
+            <input id="fb-name" type="text" placeholder="VD: Học sinh 12A, GV Toán..."
+              class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-nightBorder bg-slate-50 dark:bg-night focus:outline-none focus:ring-2 focus:ring-amber-500/40" />
+          </div>
+          <div>
+            <label for="fb-category" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Phân loại</label>
+            <select id="fb-category"
+              class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-nightBorder bg-slate-50 dark:bg-night focus:outline-none focus:ring-2 focus:ring-amber-500/40">
+              <option value="Góp ý">Góp ý</option>
+              <option value="Mong muốn">Mong muốn</option>
+              <option value="Báo lỗi">Báo lỗi</option>
+              <option value="Khác">Khác</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="fb-content" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nội dung góp ý / mong muốn <span class="text-rose-500">*</span></label>
+          <textarea id="fb-content" rows="4" required placeholder="Nhập góp ý, mong muốn thêm mô phỏng hoặc tính năng mới..."
+            class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-nightBorder bg-slate-50 dark:bg-night focus:outline-none focus:ring-2 focus:ring-amber-500/40"></textarea>
+        </div>
+        <div id="fb-error" class="hidden text-xs text-rose-600 dark:text-rose-400 font-medium"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btn-cancel-feedback" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-nightBorder hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Hủy</button>
+          <button id="btn-submit-feedback" type="submit" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition cursor-pointer">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span id="fb-submit-label">Gửi góp ý</span>
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1930,6 +1989,52 @@
         iframe.srcdoc = GEO_APP_HTML;
         document.getElementById('preview-modal').classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
+      });
+
+      // Góp ý / Mong muốn modal
+      const fbModal = document.getElementById('feedback-modal');
+      const closeFbModal = () => fbModal.classList.add('hidden');
+      document.getElementById('btn-open-feedback').addEventListener('click', () => {
+        document.getElementById('fb-error').classList.add('hidden');
+        fbModal.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+        setTimeout(() => document.getElementById('fb-content').focus(), 50);
+      });
+      document.getElementById('btn-close-feedback').addEventListener('click', closeFbModal);
+      document.getElementById('btn-cancel-feedback').addEventListener('click', closeFbModal);
+      fbModal.addEventListener('click', (e) => {
+        if (e.target === fbModal) closeFbModal();
+      });
+      document.getElementById('feedback-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('fb-error');
+        const btnEl = document.getElementById('btn-submit-feedback');
+        const lblEl = document.getElementById('fb-submit-label');
+        const name = document.getElementById('fb-name').value.trim() || 'Ẩn danh';
+        const category = document.getElementById('fb-category').value;
+        const content = document.getElementById('fb-content').value.trim();
+        if (!content) return;
+
+        errEl.classList.add('hidden');
+        btnEl.disabled = true;
+        lblEl.textContent = 'Đang gửi...';
+        try {
+          if (!state.gasUrl) throw new Error('Chưa cấu hình link Apps Script (/exec).');
+          const res = await postToGas({ action: 'saveFeedback', name, category, content });
+          if (res && res.ok) {
+            document.getElementById('feedback-form').reset();
+            closeFbModal();
+            showToast('Cảm ơn bạn đã gửi góp ý!');
+          } else {
+            throw new Error((res && res.error) || 'Không lưu được góp ý. Hãy kiểm tra cập nhật Code.gs.');
+          }
+        } catch (err) {
+          errEl.textContent = err && err.message ? err.message : 'Có lỗi khi gửi góp ý!';
+          errEl.classList.remove('hidden');
+        } finally {
+          btnEl.disabled = false;
+          lblEl.textContent = 'Gửi góp ý';
+        }
       });
 
       document.getElementById('btn-close-preview').addEventListener('click', closePreviewModal);
