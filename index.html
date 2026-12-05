@@ -2020,7 +2020,16 @@
         lblEl.textContent = 'Đang gửi...';
         try {
           if (!state.gasUrl) throw new Error('Chưa cấu hình link Apps Script (/exec).');
-          const res = await postToGas({ action: 'saveFeedback', name, category, content });
+          let res = null;
+          try {
+            res = await postToGas({ action: 'saveFeedback', name, category, content });
+          } catch (postErr) {
+            // Dự phòng bằng GET nếu trình duyệt chặn POST redirect của Apps Script
+            const sep = state.gasUrl.includes('?') ? '&' : '?';
+            const qs = `action=saveFeedback&name=${encodeURIComponent(name)}&category=${encodeURIComponent(category)}&content=${encodeURIComponent(content)}`;
+            const getRes = await fetch(`${state.gasUrl}${sep}${qs}`, { redirect: 'follow', cache: 'no-store' });
+            if (getRes.ok) res = await getRes.json();
+          }
           if (res && res.ok) {
             document.getElementById('feedback-form').reset();
             closeFbModal();
@@ -2029,7 +2038,12 @@
             throw new Error((res && res.error) || 'Không lưu được góp ý. Hãy kiểm tra cập nhật Code.gs.');
           }
         } catch (err) {
-          errEl.textContent = err && err.message ? err.message : 'Có lỗi khi gửi góp ý!';
+          const msg = (err && err.message) ? err.message : '';
+          if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
+            errEl.textContent = 'Không thể kết nối tới Google Apps Script từ khung xem trước này (do giới hạn bảo mật của trình xem trước hoặc chưa triển khai Code.gs ở chế độ "Bất kỳ ai"). Khi chạy trên GitHub Pages, góp ý sẽ lưu trực tiếp vào Sheet.';
+          } else {
+            errEl.textContent = msg || 'Có lỗi khi gửi góp ý!';
+          }
           errEl.classList.remove('hidden');
         } finally {
           btnEl.disabled = false;
